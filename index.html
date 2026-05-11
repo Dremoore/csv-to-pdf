@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>CSV to PDF Converter</title>
+
+  <!-- Tailwind -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- PapaParse -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+
+  <!-- jsPDF -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+  <!-- AutoTable -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+</head>
+
+<body class="bg-gray-100 min-h-screen p-6">
+
+  <div class="max-w-4xl mx-auto bg-white rounded-3xl shadow-xl p-8">
+
+    <h1 class="text-4xl font-bold mb-2">
+      CSV to PDF Converter
+    </h1>
+
+    <p class="text-gray-600 mb-8">
+      Upload one or multiple CSV files and convert them into PDF.
+    </p>
+
+    <!-- Upload -->
+    <div class="border-2 border-dashed border-gray-300 rounded-2xl p-8 text-center mb-6">
+
+      <input
+        type="file"
+        id="csvFiles"
+        multiple
+        accept=".csv"
+        class="hidden"
+      />
+
+      <label
+        for="csvFiles"
+        class="inline-block bg-black text-white px-6 py-3 rounded-xl cursor-pointer hover:opacity-90 transition"
+      >
+        Upload CSV Files
+      </label>
+
+      <p class="text-sm text-gray-500 mt-4">
+        Supports multiple CSV files
+      </p>
+
+    </div>
+
+    <!-- File List -->
+    <div id="fileList" class="mb-6 space-y-2"></div>
+
+    <!-- Buttons -->
+    <div class="grid md:grid-cols-2 gap-4">
+
+      <button
+        onclick="convertSeparatePDFs()"
+        class="bg-blue-600 text-white py-4 rounded-2xl font-semibold hover:opacity-90 transition"
+      >
+        Convert to Separate PDFs
+      </button>
+
+      <button
+        onclick="convertMergedPDF()"
+        class="bg-green-600 text-white py-4 rounded-2xl font-semibold hover:opacity-90 transition"
+      >
+        Merge Into One PDF
+      </button>
+
+    </div>
+
+  </div>
+
+  <script>
+
+    const fileInput = document.getElementById("csvFiles");
+    const fileList = document.getElementById("fileList");
+
+    let uploadedFiles = [];
+
+    fileInput.addEventListener("change", (e) => {
+      uploadedFiles = Array.from(e.target.files);
+
+      fileList.innerHTML = "";
+
+      uploadedFiles.forEach((file) => {
+        const div = document.createElement("div");
+
+        div.className =
+          "bg-gray-100 border border-gray-200 rounded-xl p-3";
+
+        div.innerHTML = `
+          <p class="font-medium">${file.name}</p>
+          <p class="text-sm text-gray-500">
+            ${(file.size / 1024).toFixed(2)} KB
+          </p>
+        `;
+
+        fileList.appendChild(div);
+      });
+    });
+
+    async function parseCSV(file) {
+      const text = await file.text();
+
+      return new Promise((resolve) => {
+        Papa.parse(text, {
+          complete: (results) => {
+            resolve(results.data);
+          }
+        });
+      });
+    }
+
+    async function convertSeparatePDFs() {
+
+      if (uploadedFiles.length === 0) {
+        alert("Please upload CSV files first.");
+        return;
+      }
+
+      for (const file of uploadedFiles) {
+
+        const data = await parseCSV(file);
+
+        const { jsPDF } = window.jspdf;
+
+        const pdf = new jsPDF();
+
+        pdf.setFontSize(16);
+        pdf.text(file.name, 14, 15);
+
+        pdf.autoTable({
+          startY: 25,
+          head: [data[0]],
+          body: data.slice(1),
+          styles: {
+            fontSize: 8
+          }
+        });
+
+        pdf.save(file.name.replace(".csv", ".pdf"));
+      }
+    }
+
+    async function convertMergedPDF() {
+
+      if (uploadedFiles.length === 0) {
+        alert("Please upload CSV files first.");
+        return;
+      }
+
+      const { jsPDF } = window.jspdf;
+
+      const pdf = new jsPDF();
+
+      for (let i = 0; i < uploadedFiles.length; i++) {
+
+        const file = uploadedFiles[i];
+
+        const data = await parseCSV(file);
+
+        if (i > 0) {
+          pdf.addPage();
+        }
+
+        pdf.setFontSize(16);
+        pdf.text(file.name, 14, 15);
+
+        pdf.autoTable({
+          startY: 25,
+          head: [data[0]],
+          body: data.slice(1),
+          styles: {
+            fontSize: 8
+          }
+        });
+      }
+
+      pdf.save("merged-csv-files.pdf");
+    }
+
+  </script>
+
+</body>
+</html>
